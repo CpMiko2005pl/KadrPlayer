@@ -189,16 +189,67 @@ function alignMovie(p) {
   })()`);
 }
 
-async function prepareVideo(p) {
+// Use the same server choices the catalog presents to the viewer.
+function nextCatalogSource(tried, failedUrls, expired) {
+  const menu = document.querySelector('.iframe-body');
+  if (!menu) return null;
+  const failed = Array.from(document.querySelectorAll('.videomp4 iframe, .iframe-body iframe'))
+    .some(frame => failedUrls.includes(frame.src));
+  if (tried.length && !expired && !failed) return null;
+  const button = menu.querySelector('button.iframe-button');
+  if (!button) return null;
+  const visibleOptions = () => Array.from(menu.querySelectorAll('.iframe-server-button')).filter(el => el.getClientRects().length);
+  let options = visibleOptions();
+  const opened = !options.length;
+  if (opened) {
+    button.click();
+    options = visibleOptions();
+  }
+  if (!options.length) return null;
+  const name = el => el.dataset.id || el.textContent.trim();
+  const active = options.find(el => el.classList.contains('active'));
+  const alfa = options.find(el => /^alfa\b/i.test((el.querySelector('p') || el).textContent.trim()));
+  const next = (!tried.length && (alfa || active)) || options.find(el => !tried.includes(name(el)));
+  if (!next) return { exhausted: true };
+  const switched = next !== active;
+  if (switched) next.click();
+  else if (opened) button.click();
+  return { tried: [...tried, name(next)], switched };
+}
+
+async function prepareVideo(p, resetTimeout) {
   const contents = p.contents;
+  let sourceSince = Date.now(), recovering = p.tried.length > 0;
   while (!p.abort.signal.aborted) {
+    const expired = Date.now() - sourceSince > 18000;
+    if (!p.tried.length || recovering || expired || p.failedUrls.size) {
+      const failures = [...p.failedUrls];
+      const choice = await contents.mainFrame.executeJavaScript(
+        `(${nextCatalogSource})(${JSON.stringify(p.tried)},${JSON.stringify(failures)},${expired || recovering})`, true);
+      if (choice?.exhausted) throw new Error('Dostępne źródła nie uruchomiły filmu.');
+      if (choice?.tried) {
+        p.tried = choice.tried;
+        recovering = false;
+        sourceSince = Date.now();
+        resetTimeout();
+        if (choice.switched) {
+          p.failedUrls.clear();
+          await delay(450, undefined, { signal: p.abort.signal });
+          continue;
+        }
+      }
+      if (recovering) {
+        await delay(450, undefined, { signal: p.abort.signal });
+        continue;
+      }
+    }
     const frames = contents.mainFrame.framesInSubtree;
     for (const frame of frames) {
       if (p.abort.signal.aborted) return;
       const ready = await frame.executeJavaScript(`(() => {
         for (const v of document.querySelectorAll('video')) {
           if (v.paused && !v.ended && !v.error) void v.play().catch(() => {});
-          if (v.videoWidth && v.readyState >= 2 && v.duration > 0 && !v.error) {
+          if (v.videoWidth && v.readyState >= 2 && v.duration > 0 && !v.paused && v.currentTime > 0 && !v.error) {
             v.setAttribute('data-kadr-film', '');
             return true;
           }
@@ -237,16 +288,25 @@ async function startProvider(p, address) {
   if (!started) throw new Error('Serwis nie udostępnił odtwarzacza.');
 }
 
-async function openMovie(parent, address, id, bounds, volume) {
+async function openMovie(parent, address, id, bounds, volume, previousId) {
   const url = movieAddress(address);
   if (!url || !Number.isSafeInteger(id)) throw new Error('Nieprawidłowy film.');
+  let tried = [];
+  if (previousId != null) {
+    if (!player || player.id !== previousId || player.url !== url) return false;
+    if (!player.tried.length) {
+      closeMovie();
+      throw new Error('Brak zapasowego źródła filmu.');
+    }
+    tried = player.tried;
+  }
   closeMovie();
   const view = new WebContentsView({
     webPreferences: { preload: path.join(__dirname, 'movie-input.js'), session: getSession(), sandbox: true, contextIsolation: true, nodeIntegration: false,
       backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   const contents = view.webContents;
-  const p = player = { id, parent, view, contents, controls: true, visible: true, providerMenu: false, abort: new AbortController(), attached: false, frame: null };
+  const p = player = { id, url, tried, parent, view, contents, controls: true, visible: true, providerMenu: false, abort: new AbortController(), attached: false, frame: null };
   view.setBackgroundColor('#000000');
   positionMovie(p, bounds);
   contents.setAudioMuted(true);
@@ -254,6 +314,10 @@ async function openMovie(parent, address, id, bounds, volume) {
   const restrictNavigation = event => {
     if (event.isMainFrame && (p.attached || !movieAddress(event.url))) event.preventDefault();
   };
+  p.failedUrls = new Set();
+  contents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
+    if (!p.attached && !isMainFrame && code !== -3 && p.failedUrls.size < 16) p.failedUrls.add(url);
+  });
   contents.on('will-frame-navigate', restrictNavigation);
   contents.on('will-redirect', restrictNavigation);
   contents.on('before-input-event', (event, input) => {
@@ -268,7 +332,7 @@ async function openMovie(parent, address, id, bounds, volume) {
   const timeout = setTimeout(() => { if (player === p) closeMovie(); }, 50000);
   try {
     await startProvider(p, url);
-    await prepareVideo(p);
+    await prepareVideo(p, () => timeout.refresh());
     if (player !== p || !p.frame) return false;
     await movieAction(id, 'volume', volume);
     if (player !== p) return false;
@@ -279,6 +343,7 @@ async function openMovie(parent, address, id, bounds, volume) {
     p.attached = true;
     parent.webContents.focus();
     contents.setAudioMuted(false);
+    await movieAction(id, 'play');
     return true;
   } catch (err) {
     if (player === p) closeMovie();
@@ -321,7 +386,7 @@ async function movieAction(id, action, value) {
   else if (action === 'volume' && Number.isFinite(value)) change = `v.volume=${Math.max(0,Math.min(1,value))}; v.muted=v.volume===0;`;
   else if (action !== 'status') return null;
   const state = await p.frame.executeJavaScript(`(() => { const v=document.querySelector('video[data-kadr-film]'); if(!v||v.error) return null;
-    ${change} return { providerMenuOpen: ${p.providerMenu ? "!!document.querySelector('.jw-menu.is-open .jw-tabs')" : 'false'}, time:v.currentTime, duration:Number.isFinite(v.duration)?v.duration:0, paused:v.paused, ended:v.ended, volume:v.muted?0:v.volume }; })()`, action === 'toggle');
+    ${change} return { providerMenuOpen: ${p.providerMenu ? "!!document.querySelector('.jw-menu.is-open .jw-tabs')" : 'false'}, time:v.currentTime, duration:Number.isFinite(v.duration)?v.duration:0, paused:v.paused, ended:v.ended, volume:v.muted?0:v.volume }; })()`, action === 'toggle' || action === 'play');
   if (player === p && state) {
     if (p.providerMenu && !state.providerMenuOpen) { p.providerMenu = false; syncSurface(p); }
     if (!state.paused && p.blocker === undefined) p.blocker = powerSaveBlocker.start('prevent-display-sleep');

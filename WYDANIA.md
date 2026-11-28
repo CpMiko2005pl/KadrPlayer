@@ -1,8 +1,8 @@
 # Wydania i aktualizacje Kadr
 
 Kadr (od 1.4.0) sam sprawdza przy starcie publiczne wydania tego repozytorium (`electron-updater`, kanał GitHub).
-Gdy jest nowsza wersja, pokazuje „Dostępna aktualizacja Kadr Player” → **Pobierz** / **Później**,
-a po pobraniu **Uruchom ponownie i zainstaluj** (film gra dalej, dopóki użytkownik nie kliknie).
+Wersja 1.4.0 pokazuje powiadomienie i pozwala odłożyć pobranie. Od 1.4.1 Kadr pokazuje powiadomienie,
+pobiera nowsze wydanie automatycznie i instaluje je po zamknięciu filmu lub programu. Gdy żaden film nie jest otwarty, Kadr sam uruchamia instalację.
 Ręcznie: *O programie → Sprawdź aktualizacje*. Ustawienia i historia (`%APPDATA%\Kadr Player`) zostają.
 
 Wersję 1.3.0 i starsze trzeba raz zaktualizować ręcznie do 1.4.0 (nie mają aktualizatora).
@@ -10,8 +10,11 @@ Wersję 1.3.0 i starsze trzeba raz zaktualizować ręcznie do 1.4.0 (nie mają a
 ## Nowa wersja
 
 ```powershell
-npm version 1.4.1            # zmienia "version" w package.json, robi commit i tag v1.4.1
-git push origin main --follow-tags
+git switch main
+git pull --ff-only origin main
+# Po zatwierdzeniu zmian następnego wydania, np. 1.4.6 po 1.4.5
+npm version 1.4.6
+git push --atomic origin main refs/tags/v1.4.6
 ```
 
 Tag `vX.Y.Z` uruchamia `.github/workflows/release.yml`: testy → FFmpeg (Gyan 9.0.2 full, z filtrem whisper) →

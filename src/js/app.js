@@ -122,6 +122,8 @@
       const state = await window.kadr.movieAction(current.id, action, value);
       if (current !== remote) return;
       if (!state) throw new Error('Brak obrazu.');
+      if (state.paused || state.ended || state.time !== current.time || action !== 'status') current.lastProgress = Date.now();
+      else if (Date.now() - current.lastProgress > 18000) throw new Error('Film przestał się odtwarzać.');
       const ended = state.ended && !current.ended;
       const pausedChanged = state.paused !== current.paused;
       Object.assign(current, state);
@@ -130,29 +132,37 @@
       rememberPosition();
       if (ended && !generating) onEnded();
     } catch {
-      if (current === remote) movieFailed();
+      if (current === remote) {
+        app.classList.add('waiting');
+        void startCatalogMovie(cur.item, current.time, current);
+      }
     }
   }
 
   function movieFailed() {
     closeRemote();
     showUI();
-    $('#error-text').textContent = 'Nie udało się odtworzyć filmu z katalogu Kadr. Otwórz katalog, aby spróbować ponownie lub wybrać inny tytuł.';
+    $('#error-text').textContent = 'Źródło filmu nie odpowiada lub przerwało odtwarzanie. Możesz ponowić próbę.';
+    $('[data-act=retry-catalog]').hidden = false;
     $('[data-act=force-encode]').style.display = 'none';
     app.classList.remove('waiting');
     app.classList.add('error');
   }
 
-  async function startCatalogMovie(item, start) {
-    const current = remote = { id: ++movieId, time: 0, duration: 0, paused: true };
+  async function startCatalogMovie(item, start, previous) {
+    const current = remote = { id: ++movieId, time: start, duration: previous?.duration || 0, paused: true };
     app.classList.add('catalog-movie', 'ui-visible');
     seekEl.querySelector('.chapters').replaceChildren();
     setPlayIcon();
     updateTimeUI();
     try {
-      if (!await window.kadr.playMovie(item.path, current.id, movieBounds(), S.muted ? 0 : S.volume)) return;
+      if (!await window.kadr.playMovie(item.path, current.id, movieBounds(), S.muted ? 0 : S.volume, previous?.id)) {
+        if (current === remote) movieFailed();
+        return;
+      }
       if (current !== remote) return;
       current.ready = true;
+      current.lastProgress = Date.now();
       void window.kadr.movieAction(current.id, 'caption-auto', S.subsAuto).catch(() => {});
       void applyMovieQuality(current, undefined, 6).catch(() => {});
       captionAppearance();
@@ -160,6 +170,7 @@
       app.classList.remove('waiting');
       showUI();
       if (start) await controlMovie('seek', start);
+      if (current === remote && previous?.paused) await controlMovie('pause');
       while (current === remote) {
         await controlMovie('status');
         const delay = current.providerMenuOpen || (!current.paused && app.classList.contains('ui-visible')) ? 350 : 1000;
@@ -1479,6 +1490,7 @@
     if (app.classList.contains('stats')) updateStats();
   });
   engine.on('error', (msg, o) => {
+    $('[data-act=retry-catalog]').hidden = true;
     $('#error-text').textContent = msg;
     $('[data-act=force-encode]').style.display = o && o.retry === false ? 'none' : '';
     app.classList.add('error');
@@ -1873,6 +1885,7 @@
         return;
       }
       case 'pl-clear': playlist = playlist.filter((p, i) => i === plIndex); plIndex = playlist.length ? 0 : -1; return renderPlaylist();
+      case 'retry-catalog': if (cur?.item?.catalog) playIndex(plIndex); return;
       case 'force-encode':
         app.classList.remove('error');
         if (cur && cur.info) { engine.failedModes = new Set(); engine.ms = null; engine.sb = null; engine.start(video.currentTime || 0, 'encode'); }
