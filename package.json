@@ -4,6 +4,7 @@
   "version": "1.4.5",
   "description": "Odtwarzacz wideo na Windows: każdy format (ffmpeg), skalowanie wysokiej jakości (Lanczos, FSR), płynny ruch, korektor dźwięku i napisy",
   "main": "main.js",
+  "homepage": "https://github.com/CpMiko2005pl/KadrPlayer",
   "author": "BiNoX",
   "license": "SEE LICENSE IN build/license.txt",
   "scripts": {
@@ -11,6 +12,7 @@
     "icon": "electron scripts/make-icon.js",
     "installer-art": "electron scripts/make-installer-art.js",
     "ffmpeg": "node scripts/copy-ffmpeg.js",
+    "deb": "electron-builder --linux deb --x64 --publish never",
     "installer": "node scripts/copy-ffmpeg.js && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
@@ -43,16 +45,6 @@
     ],
     "asarUnpack": [
       "**/onnxruntime-node/bin/**"
-    ],
-    "extraResources": [
-      {
-        "from": "vendor/ffmpeg",
-        "to": "ffmpeg",
-        "filter": [
-          "*.exe",
-          "*.txt"
-        ]
-      }
     ],
     "fileAssociations": [
       {
@@ -116,6 +108,9 @@
       }
     ],
     "win": {
+      "extraResources": [
+        { "from": "vendor/ffmpeg", "to": "ffmpeg", "filter": ["*.exe", "*.txt"] }
+      ],
       "icon": "build/icon.ico",
       "target": [
         {
@@ -129,6 +124,19 @@
       "signtoolOptions": {
         "sign": "./scripts/no-sign.js"
       }
+    },
+    "linux": {
+      "target": ["deb"],
+      "executableName": "kadr-player",
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "description": "Odtwarzacz filmów i muzyki z obsługą FFmpeg, napisów oraz korektora dźwięku.",
+      "maintainer": "CpMiko2005pl <CpMiko2005pl@users.noreply.github.com>",
+      "mimeTypes": ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav"]
+    },
+    "deb": {
+      "artifactName": "kadr-player_${version}_${arch}.deb",
+      "depends": ["ffmpeg", "libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "libasound2", "libgbm1"]
     },
     "nsis": {
       "oneClick": false,

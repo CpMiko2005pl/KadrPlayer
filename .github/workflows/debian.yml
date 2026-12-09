@@ -1,0 +1,30 @@
+name: Pakiet Debiana
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  deb:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run deb
+      - name: Instalacja i test aplikacji na Debianie 12
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/scripts/test-deb.sh:/test-deb.sh:ro" \
+            debian:bookworm-slim bash /test-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kadr-debian-amd64
+          path: dist/*.deb
+          if-no-files-found: error
+          compression-level: 0

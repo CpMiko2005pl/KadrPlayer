@@ -4,6 +4,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 exports.default = async function afterPack(context) {
+  if (context.electronPlatformName !== 'win32') return;
   const info = context.packager.appInfo;
   const exe = path.join(context.appOutDir, `${info.productFilename}.exe`);
   const root = path.join(__dirname, '..');

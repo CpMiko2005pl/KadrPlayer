@@ -12,7 +12,10 @@ concurrency:
 env:
   FFMPEG_VERSION: 9.0.2
 jobs:
+  debian:
+    uses: ./.github/workflows/debian.yml
   windows:
+    needs: debian
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +58,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node scripts/verify-release.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/download-artifact@v4
+        with:
+          name: kadr-debian-amd64
+          path: dist
       - name: Wyślij komplet plików i opublikuj wydanie
         shell: pwsh
         env:
@@ -62,7 +69,7 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $exe = "Kadr-Player-Setup-$($tag.Substring(1)).exe"
-          $files = @("dist/$exe", "dist/$exe.blockmap", 'dist/latest.yml')
+          $files = @("dist/$exe", "dist/$exe.blockmap", 'dist/latest.yml', "dist/kadr-player_$($tag.Substring(1))_amd64.deb")
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file -PathType Leaf) -or !(Get-Item -LiteralPath $file).Length) { throw "Brak $file" } }
           $draft = gh release view $tag --json isDraft --jq .isDraft
           if ($LASTEXITCODE) {

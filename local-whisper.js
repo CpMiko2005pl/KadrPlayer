@@ -45,6 +45,13 @@ async function prepare(directory, signal, progress) {
   } finally { await fs.rm(temporary, { force: true }); }
 }
 
+async function checkFilter(ffmpeg, signal) {
+  const { stdout } = await run(ffmpeg, ['-hide_banner', '-filters'], { signal, windowsHide: true });
+  if (!/^\s*\S+\s+whisper\s+/m.test(stdout)) {
+    throw Error('Ta wersja FFmpeg nie zawiera filtra whisper. Zainstaluj FFmpeg z tym filtrem lub wybierz rozpoznawanie w chmurze (Groq).');
+  }
+}
+
 function segmentsFromSrt(text) {
   const seconds = (h, m, s, ms) => +h * 3600 + +m * 60 + +s + +ms / 1000;
   const segments = [];
@@ -102,4 +109,4 @@ async function recognize(ffmpeg, directory, audio, signal, progress = () => {}, 
   }
 }
 
-module.exports = { modelReady, prepare, recognize, segmentsFromSrt, attachDetectedLanguages };
+module.exports = { modelReady, prepare, checkFilter, recognize, segmentsFromSrt, attachDetectedLanguages };

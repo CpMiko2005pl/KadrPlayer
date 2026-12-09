@@ -25,6 +25,7 @@ class Media {
     this.log = log || (() => {});
     const dirs = packaged ? [path.join(resourcesDir, 'ffmpeg')] : [path.join(appDir, 'vendor', 'ffmpeg')];
     const pick = name => {
+      if (process.platform !== 'win32') return name;
       for (const d of dirs) { const p = path.join(d, name + '.exe'); if (fs.existsSync(p)) return p; }
       return name;                                    // fall back to PATH (dev machines)
     };
@@ -143,7 +144,7 @@ class Media {
     const a = ['-hide_banner', '-loglevel', 'error', '-nostdin'];
     const remote = /^https?:/i.test(s.input);
     if (remote) a.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5');
-    if (s.video === 'encode' && s.hwdec) a.push('-hwaccel', 'd3d11va');
+    if (s.video === 'encode' && s.hwdec) a.push('-hwaccel', process.platform === 'win32' ? 'd3d11va' : 'auto');
     if (s.ss > 0) a.push('-ss', s.ss.toFixed(3));
     a.push('-i', this.ffInput(s.input));
 

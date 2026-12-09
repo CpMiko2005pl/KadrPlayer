@@ -253,6 +253,7 @@ handle('captions:generate', async ({ id, file, stream, start, length, key, targe
   };
   let previous;
   try {
+    if (process.platform === 'linux' && engine !== 'groq') await whisper.checkFilter(media.ffmpeg, signal);
     if (id != null) {
       previous = await catalog.movieAction(id, 'status');
       if (!previous) throw Error('Odtwarzacz filmu jest niedostępny.');
