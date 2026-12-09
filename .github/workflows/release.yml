@@ -14,8 +14,10 @@ env:
 jobs:
   debian:
     uses: ./.github/workflows/debian.yml
+  mac:
+    uses: ./.github/workflows/mac.yml
   windows:
-    needs: debian
+    needs: [debian, mac]
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -62,6 +64,11 @@ jobs:
         with:
           name: kadr-debian-amd64
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kadr-mac-*64
+          path: dist
+          merge-multiple: true
       - name: Wyślij komplet plików i opublikuj wydanie
         shell: pwsh
         env:
@@ -69,7 +76,7 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $exe = "Kadr-Player-Setup-$($tag.Substring(1)).exe"
-          $files = @("dist/$exe", "dist/$exe.blockmap", 'dist/latest.yml', "dist/kadr-player_$($tag.Substring(1))_amd64.deb")
+          $files = @("dist/$exe", "dist/$exe.blockmap", 'dist/latest.yml', "dist/kadr-player_$($tag.Substring(1))_amd64.deb", "dist/Kadr-Player-$($tag.Substring(1))-mac-arm64.dmg", "dist/Kadr-Player-$($tag.Substring(1))-mac-x64.dmg")
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file -PathType Leaf) -or !(Get-Item -LiteralPath $file).Length) { throw "Brak $file" } }
           $draft = gh release view $tag --json isDraft --jq .isDraft
           if ($LASTEXITCODE) {

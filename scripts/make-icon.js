@@ -1,4 +1,4 @@
-// Renders build/icon-source.svg with Electron → build/icon.png (256), build/icon-1024.png, build/icon.ico, src/img/logo.svg
+// Renders build/icon-source.svg with Electron → build/icon.png (256), build/icon-1024.png, build/icon.ico, build/icon.icns, src/img/logo.svg
 // Run with: npm run icon
 const { app, BrowserWindow, nativeImage } = require('electron');
 const fs = require('fs');
@@ -17,6 +17,18 @@ function ico(pngs) {
     offset += data.length;
   });
   return Buffer.concat([header, dir, ...pngs.map(p => p.data)]);
+}
+
+// macOS icon container: big-endian length-prefixed PNG entries (ic07 128 … ic10 1024, ic13/ic14 = @2x)
+function icns(entries) {
+  const chunks = entries.map(({ type, data }) => {
+    const head = Buffer.alloc(8);
+    head.write(type, 0, 'ascii'); head.writeUInt32BE(data.length + 8, 4);
+    return Buffer.concat([head, data]);
+  });
+  const head = Buffer.alloc(8);
+  head.write('icns', 0, 'ascii'); head.writeUInt32BE(8 + chunks.reduce((n, c) => n + c.length, 0), 4);
+  return Buffer.concat([head, ...chunks]);
 }
 
 app.disableHardwareAcceleration();
@@ -40,6 +52,9 @@ app.whenReady().then(async () => {
   const pngs = [];
   for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) pngs.push({ size, data: await png(size) });
   fs.writeFileSync(path.join(root, 'build', 'icon.ico'), ico(pngs));
+  const mac = [];
+  for (const [type, size] of [['ic07', 128], ['ic08', 256], ['ic13', 256], ['ic09', 512], ['ic14', 512], ['ic10', 1024]]) mac.push({ type, data: await png(size) });
+  fs.writeFileSync(path.join(root, 'build', 'icon.icns'), icns(mac));
   console.log('icon written');
   app.quit();
 });

@@ -1,0 +1,41 @@
+name: Pakiet macOS
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  dmg:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/fetch-ffmpeg-mac.sh ${{ matrix.arch }}
+      - run: npm run mac -- --${{ matrix.arch }}
+      - name: Instalacja z obrazu dmg i test odtwarzania na macOS
+        run: bash scripts/test-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kadr-mac-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kadr-mac-${{ matrix.arch }}-zrzut
+          path: dist/*.png
+          if-no-files-found: ignore

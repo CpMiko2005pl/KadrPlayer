@@ -1,6 +1,6 @@
 # Wydania i aktualizacje Kadr
 
-Kadr (od 1.4.0) sam sprawdza przy starcie publiczne wydania tego repozytorium (`electron-updater`, kanał GitHub).
+Kadr na Windows (od 1.4.0) sam sprawdza przy starcie publiczne wydania tego repozytorium (`electron-updater`, kanał GitHub).
 Wersja 1.4.0 pokazuje powiadomienie i pozwala odłożyć pobranie. Od 1.4.1 Kadr pokazuje powiadomienie,
 pobiera nowsze wydanie automatycznie i instaluje je po zamknięciu filmu lub programu. Gdy żaden film nie jest otwarty, Kadr sam uruchamia instalację.
 Ręcznie: *O programie → Sprawdź aktualizacje*. Ustawienia i historia (`%APPDATA%\Kadr Player`) zostają.
@@ -19,8 +19,9 @@ git push --atomic origin main refs/tags/v1.4.6
 
 Tag `vX.Y.Z` uruchamia `.github/workflows/release.yml`: testy → FFmpeg (Gyan 9.0.2 full, z filtrem whisper) →
 `npm run installer` → sprawdzenie `latest.yml` / `.blockmap` → szkic wydania → wysłanie
-`Kadr-Player-Setup-X.Y.Z.exe`, `Kadr-Player-Setup-X.Y.Z.exe.blockmap`, `latest.yml` → publikacja jako „Latest”.
-Aplikacje widzą wydanie dopiero po publikacji, czyli gdy są już wszystkie trzy pliki.
+`Kadr-Player-Setup-X.Y.Z.exe`, `Kadr-Player-Setup-X.Y.Z.exe.blockmap`, `latest.yml` oraz `kadr-player_X.Y.Z_amd64.deb` → publikacja jako „Latest”.
+Pakiet Debiana przechodzi test instalacji i dekodowania klatki w kontenerze Debian 12 przed dołączeniem do wydania. Można go także zbudować osobno w GitHub Actions przez **Pakiet Debiana → Run workflow**.
+Obrazy `Kadr-Player-X.Y.Z-mac-arm64.dmg` i `Kadr-Player-X.Y.Z-mac-x64.dmg` budują dwa Maki z GitHub Actions (Apple Silicon i Intel). Mają podpis ad hoc, bez notaryzacji Apple, i zawierają FFmpeg 9.1 z martin-riedl.de. Przed dołączeniem do wydania każdy obraz jest instalowany i uruchamiany, a test czeka na wyświetlenie klatki filmu. Osobno: **Pakiet macOS → Run workflow**.
 Tag musi być równy wersji z `package.json`, inaczej workflow przerywa.
 
 Postęp: `gh run watch -R CpMiko2005pl/KadrPlayer`, wynik: `gh release view vX.Y.Z -R CpMiko2005pl/KadrPlayer`.

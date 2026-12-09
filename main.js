@@ -82,6 +82,12 @@ if (!DEBUG && !app.requestSingleInstanceLock()) {
       if (files.length) win.webContents.send('open-files', { files, replace: true });
     }
   });
+  // macOS hands files opened from Finder (or dropped on the Dock icon) to this event, not to argv
+  app.on('open-file', (e, file) => {
+    e.preventDefault();
+    if (win && !win.isDestroyed()) win.webContents.send('open-files', { files: [file], replace: true });
+    else pendingOpen.push(file);
+  });
   app.whenReady().then(start);
 }
 
@@ -89,7 +95,7 @@ async function start() {
   media = new Media({ appDir: __dirname, resourcesDir: process.resourcesPath, packaged: app.isPackaged, log });
   await media.start();
   log('media server', media.base, 'ffmpeg', media.ffmpeg);
-  pendingOpen = filesFromArgv(process.argv);
+  pendingOpen = pendingOpen.concat(filesFromArgv(process.argv));
   createWindow();
 }
 
@@ -107,7 +113,9 @@ function createWindow() {
     title: 'Kadr',
     icon: path.join(__dirname, 'build', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#d7dbe4', height: 38 },
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 12 } }
+      : { titleBarOverlay: { color: '#00000000', symbolColor: '#d7dbe4', height: 38 } }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -253,7 +261,7 @@ handle('captions:generate', async ({ id, file, stream, start, length, key, targe
   };
   let previous;
   try {
-    if (process.platform === 'linux' && engine !== 'groq') await whisper.checkFilter(media.ffmpeg, signal);
+    if (process.platform !== 'win32' && engine !== 'groq') await whisper.checkFilter(media.ffmpeg, signal);
     if (id != null) {
       previous = await catalog.movieAction(id, 'status');
       if (!previous) throw Error('Odtwarzacz filmu jest niedostępny.');

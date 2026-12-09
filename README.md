@@ -5,23 +5,51 @@
 <h1 align="center">Kadr Player</h1>
 
 <p align="center">
-  <b>Odtwarzacz filmów na Windows 10 i 11</b><br>
+  <b>Odtwarzacz filmów na Windows 10/11, macOS i Debiana</b><br>
   Otwórz film, dopasuj brzmienie dialogów i wygeneruj napisy z jego ścieżki dźwiękowej.<br>
-  <i>A Windows video player with FFmpeg playback, audio controls and local Whisper subtitles.</i>
+  <i>A video player for Windows, macOS and Debian with FFmpeg playback, audio controls and subtitles.</i>
 </p>
 
 <p align="center">
   <a href="https://github.com/CpMiko2005pl/KadrPlayer/releases/latest"><img alt="Pobierz instalator na Windows x64" src="https://img.shields.io/badge/Pobierz_na_Windows-x64-D94F38?style=for-the-badge"></a>
+  <a href="#instalacja-na-debianie"><img alt="Pobierz pakiet na Debiana amd64" src="https://img.shields.io/badge/Debian-.deb_amd64-A81D33?style=for-the-badge"></a>
+  <a href="#instalacja-na-macu"><img alt="Pobierz na Maca" src="https://img.shields.io/badge/Pobierz_na_Maca-Apple_Silicon_%7C_Intel-555555?style=for-the-badge&amp;logo=apple"></a>
   <a href="https://github.com/CpMiko2005pl/KadrPlayer/releases"><img alt="Najnowsze wydanie na GitHubie" src="https://img.shields.io/github/v/release/CpMiko2005pl/KadrPlayer?style=for-the-badge&amp;label=Wydanie&amp;color=363449"></a>
 </p>
 
 <p align="center"><img src="docs/screenshots/odtwarzacz.png" width="960" alt="Film z górskim krajobrazem w Kadr Playerze. Pod kadrem są oś czasu, głośność, wybór napisów i ustawienia jakości."></p>
 
-## Pierwszy seans
+## Instalacja na Windows
 
 1. Przejdź do [najnowszego wydania](https://github.com/CpMiko2005pl/KadrPlayer/releases/latest) i pobierz plik `Kadr-Player-Setup-…exe` z sekcji **Assets**.
 2. Uruchom instalator. Przy pierwszym otwarciu aplikacja poprosi o kod licencyjny.
-3. Przeciągnij film lub cały folder do okna. Możesz też nacisnąć **Ctrl+O** i wskazać plik. **Spacja** zatrzymuje i wznawia odtwarzanie, a **F** przełącza pełny ekran.
+
+## Instalacja na Debianie
+
+Pobierz [Kadr Player 1.4.5 dla Debiana 12 amd64 (.deb)](https://github.com/CpMiko2005pl/KadrPlayer/releases/download/v1.4.5/kadr-player_1.4.5_amd64.deb). W katalogu z pobranym plikiem uruchom:
+
+```bash
+sudo apt install ./kadr-player_1.4.5_amd64.deb
+```
+
+APT doinstaluje FFmpeg i biblioteki okienkowe. Wybierz **Kadr** z menu aplikacji lub wpisz `kadr-player` w terminalu. Przy pierwszym uruchomieniu podaj kod licencyjny. Aby zaktualizować aplikację, zainstaluj nowszy plik `.deb` z [wydań projektu](https://github.com/CpMiko2005pl/KadrPlayer/releases).
+
+Lokalne generowanie napisów wymaga FFmpeg z filtrem `whisper`. Sprawdzisz jego dostępność poleceniem `ffmpeg -hide_banner -filters | grep -w whisper`. Standardowy FFmpeg z Debiana 12 pozwala odtwarzać filmy i korzystać z plików napisów. Transkrypcja przez Groq jest dostępna z własnym kluczem API.
+
+## Instalacja na Macu
+
+Z sekcji **Assets** [najnowszego wydania](https://github.com/CpMiko2005pl/KadrPlayer/releases/latest) pobierz `Kadr-Player-…-mac-arm64.dmg` na Maca z procesorem Apple (M1 i nowsze) albo `Kadr-Player-…-mac-x64.dmg` na Maca z procesorem Intel. Wymagany jest macOS 11 lub nowszy. Otwórz plik `.dmg` i przeciągnij **Kadr** do folderu **Aplikacje**. FFmpeg jest już w środku.
+
+Kadr nie ma podpisu dewelopera Apple, dlatego przy pierwszym uruchomieniu macOS go zablokuje. Wtedy:
+
+1. Spróbuj otworzyć Kadr i zamknij okno z ostrzeżeniem.
+2. Otwórz **Ustawienia systemowe → Prywatność i ochrona**, przewiń w dół i kliknij **Otwórz mimo to** przy komunikacie o Kadr. Potwierdź hasłem.
+
+Ten sam efekt daje polecenie `xattr -dr com.apple.quarantine /Applications/Kadr.app` w Terminalu. Nowsze wersje instaluje się tak samo, przez pobranie nowego pliku `.dmg`. Generowanie napisów działa przez Groq z własnym kluczem API, a pliki napisów otwierasz jak w innych wersjach.
+
+## Pierwszy seans
+
+Przeciągnij film lub cały folder do okna. Możesz też nacisnąć **Ctrl+O** i wskazać plik. **Spacja** zatrzymuje i wznawia odtwarzanie, a **F** przełącza pełny ekran.
 
 ## Obraz i dźwięk
 
@@ -73,6 +101,8 @@ npm start
 ```
 
 Instalator x64 zbudujesz poleceniem `npm run installer`. Ikony i grafiki instalatora odtworzysz przez `npm run icon` i `npm run installer-art`. [Wydania i aktualizacje](WYDANIA.md) · [Warunki licencji](build/license.txt)
+
+Na Linuksie x86_64 użyj Node.js 22 i poleceń `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci` oraz `npm run deb`. Pakiet znajdziesz w `dist/`. Na Macu uruchom `bash scripts/fetch-ffmpeg-mac.sh arm64` (lub `x64`) i `npm run mac -- --arm64` (lub `--x64`).
 
 Do testów interfejsu ustaw `KADR_DEBUG=1` i wskaż plik JavaScript przez `KADR_TEST_SCRIPT`. Skrypt dostaje obiekty `app` i `K`. Funkcja `window.kadr.test.shot` zapisuje zrzut okna, a `KADR_USER_DATA` pozwala wybrać osobny katalog profilu testowego.
 

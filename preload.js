@@ -1,7 +1,11 @@
 // Kadr Player — the bridge between the page and the main process
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const call = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
+// lets the stylesheet move the title bar around the native window buttons (macOS: left, others: right)
+const markPlatform = () => document.documentElement.classList.add('os-' + process.platform);
+if (document.documentElement) markPlatform(); else window.addEventListener('DOMContentLoaded', markPlatform, { once: true });
+
+const call = (ch) =>(...a) => ipcRenderer.invoke(ch, ...a);
 const on = (ch) => (fn) => { const f = (e, v) => fn(v); ipcRenderer.on(ch, f); return () => ipcRenderer.removeListener(ch, f); };
 
 contextBridge.exposeInMainWorld('kadr', {

@@ -25,8 +25,9 @@ class Media {
     this.log = log || (() => {});
     const dirs = packaged ? [path.join(resourcesDir, 'ffmpeg')] : [path.join(appDir, 'vendor', 'ffmpeg')];
     const pick = name => {
-      if (process.platform !== 'win32') return name;
-      for (const d of dirs) { const p = path.join(d, name + '.exe'); if (fs.existsSync(p)) return p; }
+      if (process.platform === 'linux') return name;  // Debian package depends on the system ffmpeg
+      const file = process.platform === 'win32' ? name + '.exe' : name;
+      for (const d of dirs) { const p = path.join(d, file); if (fs.existsSync(p)) return p; }
       return name;                                    // fall back to PATH (dev machines)
     };
     this.ffmpeg = pick('ffmpeg');

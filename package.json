@@ -13,6 +13,7 @@
     "installer-art": "electron scripts/make-installer-art.js",
     "ffmpeg": "node scripts/copy-ffmpeg.js",
     "deb": "electron-builder --linux deb --x64 --publish never",
+    "mac": "electron-builder --mac dmg --publish never",
     "installer": "node scripts/copy-ffmpeg.js && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
@@ -133,6 +134,24 @@
       "description": "Odtwarzacz filmów i muzyki z obsługą FFmpeg, napisów oraz korektora dźwięku.",
       "maintainer": "CpMiko2005pl <CpMiko2005pl@users.noreply.github.com>",
       "mimeTypes": ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav"]
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.video",
+      "icon": "build/icon.icns",
+      "extraResources": [
+        { "from": "vendor/ffmpeg", "to": "ffmpeg", "filter": ["ffmpeg", "ffprobe", "*.txt"] }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "notarize": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "11.0"
+    },
+    "dmg": {
+      "artifactName": "Kadr-Player-${version}-mac-${arch}.dmg",
+      "title": "Kadr ${version}"
     },
     "deb": {
       "artifactName": "kadr-player_${version}_${arch}.deb",
